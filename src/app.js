@@ -1,0 +1,28 @@
+const express = require('express');
+const helmet = require('helmet');
+const cors = require('cors');
+const { query } = require('./config/db');
+const { notFoundHandler, errorHandler } = require('./middlewares/errorHandler');
+
+const app = express();
+
+app.use(helmet());
+app.use(cors());
+app.use(express.json());
+
+app.get('/health', async (req, res, next) => {
+  try {
+    const dbRes = await query('SELECT 1 AS ok');
+    res.json({
+      status: 'ok',
+      db: dbRes.rows[0].ok === 1 ? 'connected' : 'error',
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.use(notFoundHandler);
+app.use(errorHandler);
+
+module.exports = app;
