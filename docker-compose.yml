@@ -1,0 +1,29 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: fyt-postgres
+    environment:
+      POSTGRES_USER: fyt
+      POSTGRES_PASSWORD: fyt_pass
+      POSTGRES_DB: findyourteacher
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+  ldap:
+    image: osixia/openldap:1.5.0
+    container_name: fyt-ldap
+    command: --copy-service
+    environment:
+      LDAP_ORGANISATION: "LNU"
+      LDAP_DOMAIN: "lnu.local"
+      LDAP_ADMIN_PASSWORD: "admin_pass"
+    ports:
+      - "389:389"
+    volumes:
+      - ./docker/ldap/bootstrap.ldif:/container/service/slapd/assets/config/bootstrap/ldif/custom/50-bootstrap.ldif:ro
+
+volumes:
+  pgdata:

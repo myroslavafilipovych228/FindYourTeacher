@@ -1,0 +1,1 @@
+CREATE DATABASE findyourteacher_test OWNER fyt;
