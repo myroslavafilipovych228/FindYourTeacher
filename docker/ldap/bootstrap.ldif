@@ -1,0 +1,94 @@
+# Організаційні одиниці
+dn: ou=people,dc=lnu,dc=local
+objectClass: organizationalUnit
+ou: people
+
+dn: ou=groups,dc=lnu,dc=local
+objectClass: organizationalUnit
+ou: groups
+
+# Користувачі
+dn: uid=admin01,ou=people,dc=lnu,dc=local
+objectClass: inetOrgPerson
+uid: admin01
+cn: Новак Андрій
+sn: Новак
+mail: admin01@lnu.edu.ua
+userPassword: Admin123!
+
+dn: uid=teach01,ou=people,dc=lnu,dc=local
+objectClass: inetOrgPerson
+uid: teach01
+cn: Франко Іван
+sn: Франко
+mail: teach01@lnu.edu.ua
+userPassword: Teach123!
+
+dn: uid=teach02,ou=people,dc=lnu,dc=local
+objectClass: inetOrgPerson
+uid: teach02
+cn: Косач Лариса
+sn: Косач
+mail: teach02@lnu.edu.ua
+userPassword: Teach123!
+
+dn: uid=stud01,ou=people,dc=lnu,dc=local
+objectClass: inetOrgPerson
+uid: stud01
+cn: Філіпович Мирослава
+sn: Філіпович
+mail: stud01@lnu.edu.ua
+userPassword: Stud123!
+
+dn: uid=stud02,ou=people,dc=lnu,dc=local
+objectClass: inetOrgPerson
+uid: stud02
+cn: Івасюк Володимир
+sn: Івасюк
+mail: stud02@lnu.edu.ua
+userPassword: Stud123!
+
+dn: uid=stud03,ou=people,dc=lnu,dc=local
+objectClass: inetOrgPerson
+uid: stud03
+cn: Крушельницька Соломія
+sn: Крушельницька
+mail: stud03@lnu.edu.ua
+userPassword: Stud123!
+
+dn: uid=dual01,ou=people,dc=lnu,dc=local
+objectClass: inetOrgPerson
+uid: dual01
+cn: Подвійний Користувач
+sn: Подвійний
+mail: dual01@lnu.edu.ua
+userPassword: Dual123!
+
+dn: uid=nogrp01,ou=people,dc=lnu,dc=local
+objectClass: inetOrgPerson
+uid: nogrp01
+cn: Без Групи
+sn: Без
+mail: nogrp01@lnu.edu.ua
+userPassword: Nogrp123!
+
+# Групи
+dn: cn=deanery,ou=groups,dc=lnu,dc=local
+objectClass: groupOfNames
+cn: deanery
+member: uid=admin01,ou=people,dc=lnu,dc=local
+
+dn: cn=teachers,ou=groups,dc=lnu,dc=local
+objectClass: groupOfNames
+cn: teachers
+member: uid=teach01,ou=people,dc=lnu,dc=local
+member: uid=teach02,ou=people,dc=lnu,dc=local
+member: uid=dual01,ou=people,dc=lnu,dc=local
+
+dn: cn=students,ou=groups,dc=lnu,dc=local
+objectClass: groupOfNames
+cn: students
+member: uid=stud01,ou=people,dc=lnu,dc=local
+member: uid=stud02,ou=people,dc=lnu,dc=local
+member: uid=stud03,ou=people,dc=lnu,dc=local
+member: uid=dual01,ou=people,dc=lnu,dc=local
