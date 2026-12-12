@@ -1,0 +1,215 @@
+openapi: 3.0.3
+info:
+  title: FindYourTeacher API (LNU Advisor Finder)
+  version: 1.0.0
+  description: REST API системи розподілу наукових керівників із рольовою моделлю доступу (RBAC) та LDAP-автентифікацією.
+servers:
+  - url: http://localhost:3000
+    description: Локальний сервер розробки
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    LoginRequest:
+      type: object
+      required: [uid, password]
+      properties:
+        uid:
+          type: string
+          example: stud01
+        password:
+          type: string
+          example: Stud123!
+    CreateRequest:
+      type: object
+      required: [teacherId]
+      properties:
+        teacherId:
+          type: integer
+          example: 2
+        topicId:
+          type: integer
+          nullable: true
+          example: 1
+        message:
+          type: string
+          example: Прошу прийняти мене на курсову роботу
+    DecisionRequest:
+      type: object
+      required: [decision]
+      properties:
+        decision:
+          type: string
+          enum: [ACCEPTED, REJECTED]
+    QuotaRequest:
+      type: object
+      required: [maxStudents]
+      properties:
+        maxStudents:
+          type: integer
+          minimum: 0
+          maximum: 50
+          example: 5
+paths:
+  /health:
+    get:
+      summary: Перевірка стану сервера та БД
+      responses:
+        '200':
+          description: Сервіс працює
+  /api/auth/login:
+    post:
+      summary: Автентифікація через OpenLDAP та отримання JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Успішний вхід
+        '401':
+          description: Невірні облікові дані
+  /api/auth/me:
+    get:
+      summary: Отримання профілю поточного користувача
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Дані авторизованого користувача
+  /api/teachers:
+    get:
+      summary: Публічний каталог наукових керівників
+      responses:
+        '200':
+          description: Список викладачів
+  /api/teachers/{id}:
+    get:
+      summary: Детальна картка викладача та список тем
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Деталі викладача
+        '401':
+          description: Не авторизовано
+  /api/requests:
+    get:
+      summary: Перегляд усіх заявок (лише ADMIN)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Повний реєстр заявок
+        '403':
+          description: Доступ заборонено
+    post:
+      summary: Подання заявки студентом (STUDENT)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRequest'
+      responses:
+        '201':
+          description: Заявку створено
+        '409':
+          description: Немає вільних місць або дублікат заявки
+  /api/requests/my:
+    get:
+      summary: Перегляд власних заявок (STUDENT / TEACHER)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Список заявок користувача
+  /api/requests/{id}/decision:
+    patch:
+      summary: Погодження або відхилення заявки викладачем (TEACHER)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionRequest'
+      responses:
+        '200':
+          description: Рішення збережено
+  /api/requests/{id}/confirm:
+    patch:
+      summary: Остаточне затвердження заявки деканатом (ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Заявку затверджено
+  /api/requests/{id}:
+    delete:
+      summary: Скасування власної заявки студентом (STUDENT)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Заявку скасовано
+  /api/admin/users:
+    get:
+      summary: Список усіх користувачів системи (ADMIN)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Перелік користувачів
+  /api/admin/teachers/{id}/quota:
+    patch:
+      summary: Зміна ліміту студентів викладача (ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuotaRequest'
+      responses:
+        '200':
+          description: Квоту оновлено
