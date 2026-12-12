@@ -30,6 +30,11 @@ router.get(
   requirePermission('teachers:read_details'),
   async (req, res, next) => {
     try {
+      const teacherId = Number(req.params.id);
+      if (!Number.isInteger(teacherId) || teacherId <= 0) {
+        throw new AppError(400, 'Invalid teacher ID');
+      }
+
       const teacherRes = await query(
         `SELECT u.id, u.full_name, u.email, d.title AS department,
                 tp.academic_title, tp.interests, tp.max_students
@@ -37,7 +42,7 @@ router.get(
          JOIN users u ON u.id = tp.user_id
          LEFT JOIN departments d ON d.id = u.department_id
          WHERE u.id = $1`,
-        [req.params.id]
+        [teacherId]
       );
 
       if (!teacherRes.rowCount) {
@@ -49,7 +54,7 @@ router.get(
          FROM topics
          WHERE teacher_id = $1
          ORDER BY id`,
-        [req.params.id]
+        [teacherId]
       );
 
       res.json({
