@@ -11,7 +11,9 @@
     "test": "jest --runInBand",
     "test:coverage": "jest --runInBand --coverage"
   },
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "keywords": [],
   "author": "",
   "license": "ISC",
