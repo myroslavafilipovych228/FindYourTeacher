@@ -139,15 +139,19 @@ describe('RBAC Access Matrix & Security Integration Tests', () => {
   });
 
   it('11. Full lifecycle: STUDENT submits -> TEACHER accepts -> ADMIN confirms', async () => {
-    // Знаходимо ID викладача teach01 зі списку користувачів
     const usersRes = await fetch(`${baseUrl}/api/admin/users`, {
       headers: { Authorization: `Bearer ${tokens.admin}` },
     });
     const { users } = await usersRes.json();
+    const student = users.find((u) => u.ldap_uid === 'stud01');
     const teacher = users.find((u) => u.ldap_uid === 'teach01');
-    assert.ok(teacher, 'teach01 must exist');
+    assert.ok(student && teacher, 'stud01 and teach01 must exist');
 
-    // 1. Студент подає заявку
+    await pool.query(
+      'DELETE FROM requests WHERE student_id = $1 AND teacher_id = $2',
+      [student.id, teacher.id]
+    );
+
     const createRes = await fetch(`${baseUrl}/api/requests`, {
       method: 'POST',
       headers: {
@@ -155,3 +159,32 @@ describe('RBAC Access Matrix & Security Integration Tests', () => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
+        teacherId: teacher.id,
+        message: 'Прошу затвердити керівництво курсовою роботою',
+      }),
+    });
+    assert.equal(createRes.status, 201);
+    const { request: created } = await createRes.json();
+    assert.equal(created.status, 'SUBMITTED');
+
+    const decideRes = await fetch(`${baseUrl}/api/requests/${created.id}/decision`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${tokens.teacher}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ decision: 'ACCEPTED' }),
+    });
+    assert.equal(decideRes.status, 200);
+    const { request: accepted } = await decideRes.json();
+    assert.equal(accepted.status, 'ACCEPTED');
+
+    const confirmRes = await fetch(`${baseUrl}/api/requests/${created.id}/confirm`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${tokens.admin}` },
+    });
+    assert.equal(confirmRes.status, 200);
+    const { request: confirmed } = await confirmRes.json();
+    assert.equal(confirmed.status, 'CONFIRMED');
+  });
+});
