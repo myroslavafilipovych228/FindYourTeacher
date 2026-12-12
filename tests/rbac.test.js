@@ -91,4 +91,67 @@ describe('RBAC Access Matrix & Security Integration Tests', () => {
     const body = await res.json();
     assert.ok(Array.isArray(body.requests));
   });
-});
+
+  it('8. STUDENT and TEACHER are forbidden to access /api/admin/users (403)', async () => {
+    const resStud = await fetch(`${baseUrl}/api/admin/users`, {
+      headers: { Authorization: `Bearer ${tokens.student}` },
+    });
+    assert.equal(resStud.status, 403);
+
+    const resTeach = await fetch(`${baseUrl}/api/admin/users`, {
+      headers: { Authorization: `Bearer ${tokens.teacher}` },
+    });
+    assert.equal(resTeach.status, 403);
+  });
+
+  it('9. ADMIN can list all users via /api/admin/users (200)', async () => {
+    const res = await fetch(`${baseUrl}/api/admin/users`, {
+      headers: { Authorization: `Bearer ${tokens.admin}` },
+    });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.ok(Array.isArray(body.users));
+    assert.ok(body.users.length >= 3);
+  });
+
+  it('10. ADMIN can update teacher quota and validates invalid input', async () => {
+    const badRes = await fetch(`${baseUrl}/api/admin/teachers/1/quota`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${tokens.admin}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ maxStudents: -5 }),
+    });
+    assert.equal(badRes.status, 400);
+
+    const okRes = await fetch(`${baseUrl}/api/admin/teachers/1/quota`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${tokens.admin}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ maxStudents: 5 }),
+    });
+    assert.equal(okRes.status, 200);
+    const body = await okRes.json();
+    assert.equal(body.teacherProfile.max_students, 5);
+  });
+
+  it('11. Full lifecycle: STUDENT submits -> TEACHER accepts -> ADMIN confirms', async () => {
+    // Знаходимо ID викладача teach01 зі списку користувачів
+    const usersRes = await fetch(`${baseUrl}/api/admin/users`, {
+      headers: { Authorization: `Bearer ${tokens.admin}` },
+    });
+    const { users } = await usersRes.json();
+    const teacher = users.find((u) => u.ldap_uid === 'teach01');
+    assert.ok(teacher, 'teach01 must exist');
+
+    // 1. Студент подає заявку
+    const createRes = await fetch(`${baseUrl}/api/requests`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokens.student}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
