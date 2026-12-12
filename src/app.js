@@ -12,6 +12,7 @@ const adminRoutes = require('./routes/adminRoutes');
 const { notFoundHandler, errorHandler } = require('./middlewares/errorHandler');
 
 const swaggerDocument = YAML.load(path.join(__dirname, '..', 'docs', 'openapi.yaml'));
+const publicDir = path.join(__dirname, '..', 'public');
 const app = express();
 
 app.use(
@@ -21,7 +22,11 @@ app.use(
 );
 app.use(cors());
 app.use(express.json());
-app.use(express.static(path.join(__dirname, '..', 'public')));
+app.use(express.static(publicDir));
+
+app.get('/', (req, res) => {
+  res.sendFile(path.join(publicDir, 'index.html'));
+});
 
 app.get('/health', async (req, res, next) => {
   try {
