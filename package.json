@@ -3,13 +3,14 @@
   "version": "1.0.0",
   "description": "LNU Advisor Finder — серверний застосунок з RBAC",
   "main": "src/server.js",
-  "scripts": {
+ "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "db:migrate": "node scripts/db.js migrate",
     "db:seed": "node scripts/db.js seed",
-    "test": "jest --runInBand",
-    "test:coverage": "jest --runInBand --coverage"
+    "test:jest": "jest --runInBand",
+    "test:coverage": "jest --runInBand --coverage",
+    "test": "node --test tests/*.test.js"
   },
   "engines": {
     "node": ">=20"
