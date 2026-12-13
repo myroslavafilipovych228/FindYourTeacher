@@ -3,6 +3,21 @@ const state = {
   user: JSON.parse(localStorage.getItem('fyt_user') || 'null'),
 };
 
+const ROLE_LABELS = { STUDENT: 'Студент', TEACHER: 'Викладач', ADMIN: 'Деканат' };
+const STATUS_LABELS = { SUBMITTED: 'Подано', ACCEPTED: 'Прийнято', CONFIRMED: 'Затверджено', REJECTED: 'Відхилено' };
+
+function initials(name = '') {
+  return name.split(/\s+/).slice(0, 2).map((part) => part[0] || '').join('').toUpperCase();
+}
+
+function pageHeader(title, subtitle) {
+  return `<div class="page-header"><h1>${title}</h1><p class="muted">${subtitle}</p></div>`;
+}
+
+function statusBadge(status) {
+  return `<span class="status status-${status}">${STATUS_LABELS[status] || status}</span>`;
+}
+
 function notify(msg) {
   const el = document.getElementById('toast');
   el.textContent = msg;
@@ -63,8 +78,8 @@ function renderChrome() {
 
   if (state.user) {
     badge.innerHTML = `
-      <span>${state.user.fullName}</span>
-      <span class="role-tag">${state.user.role}</span>
+      <span class="avatar">${initials(state.user.fullName)}</span>
+      <span class="user-info"><b>${state.user.fullName}</b><small>${ROLE_LABELS[state.user.role] || state.user.role}</small></span>
       <button class="btn" id="logout-btn">Вийти</button>
     `;
     document.getElementById('logout-btn').onclick = () => {
@@ -79,15 +94,17 @@ function renderChrome() {
 async function renderLogin() {
   const app = document.getElementById('app');
   app.innerHTML = `
-    <div class="card" style="max-width:440px;margin:24px auto;">
-      <h2>Вхід у систему (OpenLDAP)</h2>
-      <p class="muted">Тестові облікові записи: <b>stud01</b> / Stud123!, <b>teach01</b> / Teach123!, <b>admin01</b> / Admin123!</p>
+    <div class="card auth-card">
+      <h1>Вхід у систему</h1>
+      <p class="muted">Використайте університетський обліковий запис</p>
       <form id="login-form">
-        <label>Логін (UID)</label>
-        <input name="uid" placeholder="stud01" required />
-        <label>Пароль</label>
-        <input name="password" type="password" placeholder="Stud123!" required />
-        <button class="btn btn-primary" type="submit" style="width:100%;">Увійти</button>
+        <label>Логін
+          <input name="uid" autocomplete="username" required />
+        </label>
+        <label>Пароль
+          <input name="password" type="password" autocomplete="current-password" required />
+        </label>
+        <button class="btn btn-primary btn-block" type="submit">Увійти</button>
       </form>
     </div>
   `;
@@ -117,20 +134,25 @@ async function renderCatalog() {
   try {
     const { teachers } = await api('/api/teachers');
     app.innerHTML = `
-      <h1>Каталог наукових керівників</h1>
+      ${pageHeader('Каталог наукових керівників', 'Оберіть викладача та перегляньте його напрями й теми')}
       <div class="grid">
         ${teachers
           .map(
             (t) => `
-          <div class="card">
-            <h3>${t.full_name}</h3>
-            <p class="muted">${t.academic_title || 'Викладач'} • ${t.department || 'Кафедра'}</p>
-            <p>${t.interests || 'Наукові інтереси не вказано'}</p>
-            <p><b>Ліміт місць:</b> ${t.max_students}</p>
+          <div class="card teacher-card">
+            <div class="person">
+              <span class="avatar avatar-lg">${initials(t.full_name)}</span>
+              <div>
+                <h3>${t.full_name}</h3>
+                <p class="muted">${t.academic_title || 'Викладач'} · ${t.department || 'Кафедра'}</p>
+              </div>
+            </div>
+            <p class="interests">${t.interests || 'Наукові інтереси не вказано'}</p>
+            <div class="meta"><span class="muted">Ліміт місць</span><span class="chip">${t.max_students}</span></div>
             ${
               state.user
-                ? `<a href="#/teachers/${t.id}" class="btn btn-primary" data-testid="details-${t.id}">Детальніше та подати заявку</a>`
-                : `<a href="#/login" class="btn">Увійдіть для подання заявки</a>`
+                ? `<a href="#/teachers/${t.id}" class="btn btn-primary" data-testid="details-${t.id}">Детальніше</a>`
+                : `<a href="#/login" class="btn">Увійдіть, щоб подати заявку</a>`
             }
           </div>`
           )
@@ -153,20 +175,27 @@ async function renderTeacherDetails(id) {
     const availableTopics = (teacher.topics || []).filter((tp) => tp.is_available);
 
     app.innerHTML = `
-      <a href="#/catalog" class="btn" style="margin-bottom:16px;">← Назад до каталогу</a>
+      <a href="#/catalog" class="btn back">← Назад до каталогу</a>
       <div class="card">
-        <h2>${teacher.full_name}</h2>
-        <p class="muted">${teacher.academic_title || ''} • ${teacher.department || ''} • ${teacher.email}</p>
+        <div class="person details-head">
+          <span class="avatar avatar-lg">${initials(teacher.full_name)}</span>
+          <div>
+            <h2>${teacher.full_name}</h2>
+            <p class="muted">${teacher.academic_title || ''} · ${teacher.department || ''} · ${teacher.email}</p>
+          </div>
+        </div>
         <p><b>Напрями досліджень:</b> ${teacher.interests || '—'}</p>
         <p><b>Максимальна квота студентів:</b> ${teacher.max_students}</p>
+      </div>
 
-        <h3>Теми курсових / дипломних робіт</h3>
+      <div class="card">
+        <h2>Теми курсових і дипломних робіт</h2>
         ${
           teacher.topics?.length
-            ? `<ul>${teacher.topics
+            ? `<ul class="topics">${teacher.topics
                 .map(
                   (tp) =>
-                    `<li><b>${tp.title}</b> — ${tp.is_available ? 'Вільна' : 'Зайнята'}</li>`
+                    `<li><span>${tp.title}</span><span class="chip">${tp.is_available ? 'Вільна' : 'Зайнята'}</span></li>`
                 )
                 .join('')}</ul>`
             : `<p class="muted">Список тем порожній (можна запропонувати власну тему).</p>`
@@ -176,17 +205,19 @@ async function renderTeacherDetails(id) {
       ${
         state.user.role === 'STUDENT'
           ? `<div class="card">
-              <h3>Подати заявку керівнику</h3>
+              <h2>Подати заявку керівнику</h2>
               <form id="apply-form">
-                <label>Оберіть тему (необов'язково)</label>
+                <label>Тема (необов'язково)
                 <select name="topicId">
                   <option value="">-- Власна тема / за узгодженням --</option>
                   ${availableTopics
                     .map((tp) => `<option value="${tp.id}">${tp.title}</option>`)
                     .join('')}
                 </select>
-                <label>Супровідне повідомлення</label>
+                </label>
+                <label>Супровідне повідомлення
                 <textarea name="message" rows="3" placeholder="Опишіть бажану тему або стек технологій..."></textarea>
+                </label>
                 <button class="btn btn-primary" type="submit" data-testid="apply">Надіслати заявку</button>
               </form>
             </div>`
@@ -225,11 +256,11 @@ async function renderStudentCabinet() {
   try {
     const { requests } = await api('/api/requests/my');
     app.innerHTML = `
-      <h1>Мої заявки</h1>
+      ${pageHeader('Мої заявки', 'Стан поданих заявок на наукове керівництво')}
       <div class="card">
         ${
           requests.length
-            ? `<table>
+            ? `<div class="table-wrap"><table>
                 <thead><tr><th>Викладач</th><th>Тема</th><th>Повідомлення</th><th>Статус</th><th>Дія</th></tr></thead>
                 <tbody>
                   ${requests
@@ -239,7 +270,7 @@ async function renderStudentCabinet() {
                       <td>${r.teacher_name}</td>
                       <td>${r.topic_title || 'За узгодженням'}</td>
                       <td>${r.message || '—'}</td>
-                      <td><span class="status status-${r.status}">${r.status}</span></td>
+                      <td>${statusBadge(r.status)}</td>
                       <td>
                         ${
                           r.status === 'SUBMITTED'
@@ -251,8 +282,8 @@ async function renderStudentCabinet() {
                     )
                     .join('')}
                 </tbody>
-              </table>`
-            : `<p class="muted">Ви ще не подали жодної заявки. Перейдіть у каталог викладачів.</p>`
+              </table></div>`
+            : `<p class="empty">Ви ще не подали жодної заявки. Перейдіть у каталог викладачів.</p>`
         }
       </div>
     `;
@@ -278,11 +309,11 @@ async function renderTeacherCabinet() {
   try {
     const { requests } = await api('/api/requests/my');
     app.innerHTML = `
-      <h1>Кабінет викладача — Вхідні заявки</h1>
+      ${pageHeader('Кабінет викладача', 'Заявки студентів на наукове керівництво')}
       <div class="card">
         ${
           requests.length
-            ? `<table>
+            ? `<div class="table-wrap"><table>
                 <thead><tr><th>Студент</th><th>Тема</th><th>Повідомлення</th><th>Статус</th><th>Рішення</th></tr></thead>
                 <tbody>
                   ${requests
@@ -292,12 +323,11 @@ async function renderTeacherCabinet() {
                       <td>${r.student_name}</td>
                       <td>${r.topic_title || 'За узгодженням'}</td>
                       <td>${r.message || '—'}</td>
-                      <td><span class="status status-${r.status}">${r.status}</span></td>
+                      <td>${statusBadge(r.status)}</td>
                       <td>
                         ${
                           r.status === 'SUBMITTED'
-                            ? `<button class="btn btn-success" data-decide="${r.id}" data-val="ACCEPTED">Погодити</button>
-                               <button class="btn btn-danger" data-decide="${r.id}" data-val="REJECTED">Відхилити</button>`
+                            ? `<div class="actions"><button class="btn btn-success" data-decide="${r.id}" data-val="ACCEPTED">Прийняти</button><button class="btn btn-danger" data-decide="${r.id}" data-val="REJECTED">Відхилити</button></div>`
                             : '—'
                         }
                       </td>
@@ -305,8 +335,8 @@ async function renderTeacherCabinet() {
                     )
                     .join('')}
                 </tbody>
-              </table>`
-            : `<p class="muted">Наразі немає заявок від студентів.</p>`
+              </table></div>`
+            : `<p class="empty">Наразі немає заявок від студентів.</p>`
         }
       </div>
     `;
@@ -340,10 +370,10 @@ async function renderAdminCabinet() {
     const teachers = users.filter((u) => u.role === 'TEACHER');
 
     app.innerHTML = `
-      <h1>Кабінет деканату (Адміністрування)</h1>
+      ${pageHeader('Кабінет деканату', 'Затвердження заявок і квоти керівників')}
       <div class="card">
         <h2>Реєстр усіх заявок</h2>
-        <table>
+        <div class="table-wrap"><table>
           <thead><tr><th>Студент</th><th>Викладач</th><th>Тема</th><th>Статус</th><th>Затвердження</th></tr></thead>
           <tbody>
             ${requests
@@ -353,7 +383,7 @@ async function renderAdminCabinet() {
                 <td>${r.student_name}</td>
                 <td>${r.teacher_name}</td>
                 <td>${r.topic_title || 'За узгодженням'}</td>
-                <td><span class="status status-${r.status}">${r.status}</span></td>
+                <td>${statusBadge(r.status)}</td>
                 <td>
                   ${
                     r.status === 'ACCEPTED'
@@ -365,12 +395,12 @@ async function renderAdminCabinet() {
               )
               .join('')}
           </tbody>
-        </table>
+        </table></div>
       </div>
 
       <div class="card">
         <h2>Квоти наукових керівників</h2>
-        <table>
+        <div class="table-wrap"><table>
           <thead><tr><th>Викладач</th><th>Кафедра</th><th>Поточний ліміт</th><th>Новий ліміт</th></tr></thead>
           <tbody>
             ${teachers
@@ -380,15 +410,15 @@ async function renderAdminCabinet() {
                 <td>${t.full_name}</td>
                 <td>${t.department || '—'}</td>
                 <td>${t.max_students ?? 0}</td>
-                <td style="display:flex;gap:8px;align-items:center;">
-                  <input type="number" min="0" max="50" value="${t.max_students ?? 5}" id="quota-${t.id}" style="width:80px;margin:0;" />
+                <td><div class="quota">
+                  <input type="number" min="0" max="50" value="${t.max_students ?? 5}" id="quota-${t.id}" aria-label="Новий ліміт" />
                   <button class="btn" data-quota="${t.id}">Зберегти</button>
-                </td>
+                </div></td>
               </tr>`
               )
               .join('')}
           </tbody>
-        </table>
+        </table></div>
       </div>
     `;
 
